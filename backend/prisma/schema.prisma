@@ -1,0 +1,148 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String           @id @default(uuid())
+  email         String           @unique
+  passwordHash  String
+  firstName     String
+  exercises     Exercise[]       @relation("ExerciseCreator")
+  templates     WorkoutTemplate[] @relation("TemplateOwner")
+  sessions      WorkoutSession[]
+  refreshTokens RefreshToken[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+}
+
+model Exercise {
+  id                 String             @id @default(uuid())
+  name               String
+  muscleGroup        String
+  description        String?
+  createdById        String?
+  createdBy          User?              @relation("ExerciseCreator", fields: [createdById], references: [id])
+  templateExercises  TemplateExercise[]
+  sessionExercises   SessionExercise[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model WorkoutTemplate {
+  id          String            @id @default(uuid())
+  name        String
+  description String?
+  ownerId     String
+  owner       User              @relation("TemplateOwner", fields: [ownerId], references: [id])
+  exercises   TemplateExercise[]
+  sessions    WorkoutSession[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model TemplateExercise {
+  id                    String         @id @default(uuid())
+  templateId            String
+  exerciseId            String
+  position              Int
+  restBetweenSetsSec    Int
+  restAfterExerciseSec  Int
+  template              WorkoutTemplate @relation(fields: [templateId], references: [id])
+  exercise              Exercise        @relation(fields: [exerciseId], references: [id])
+  sets                  TemplateSet[]
+
+  @@unique([templateId, position])
+}
+
+model TemplateSet {
+  id                 String            @id @default(uuid())
+  templateExerciseId String
+  order              Int
+  targetReps         Int
+  targetWeightKg     Float?
+  templateExercise   TemplateExercise  @relation(fields: [templateExerciseId], references: [id])
+
+  @@unique([templateExerciseId, order])
+}
+
+enum SessionStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum SessionExerciseStatus {
+  PENDING
+  DONE
+}
+
+enum SessionSetStatus {
+  PENDING
+  DONE
+}
+
+model WorkoutSession {
+  id          String           @id @default(uuid())
+  userId      String
+  templateId  String?
+  name        String
+  status      SessionStatus    @default(PLANNED)
+  startedAt   DateTime?
+  completedAt DateTime?
+  user        User             @relation(fields: [userId], references: [id])
+  template    WorkoutTemplate? @relation(fields: [templateId], references: [id])
+  exercises   SessionExercise[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model SessionExercise {
+  id                   String                  @id @default(uuid())
+  sessionId            String
+  exerciseId           String
+  position             Int
+  restBetweenSetsSec   Int
+  restAfterExerciseSec Int
+  status               SessionExerciseStatus  @default(PENDING)
+  completedAt          DateTime?
+  session              WorkoutSession         @relation(fields: [sessionId], references: [id])
+  exercise             Exercise               @relation(fields: [exerciseId], references: [id])
+  sets                 SessionSet[]
+
+  @@unique([sessionId, position])
+}
+
+model SessionSet {
+  id                  String            @id @default(uuid())
+  sessionExerciseId   String
+  index               Int
+  targetReps          Int
+  targetWeightKg      Float?
+  actualReps          Int?
+  actualWeightKg      Float?
+  status              SessionSetStatus  @default(PENDING)
+  completedAt         DateTime?
+  sessionExercise     SessionExercise   @relation(fields: [sessionExerciseId], references: [id])
+
+  @@unique([sessionExerciseId, index])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  isRevoked Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+backend/dist/
+frontend/dist/
+.DS_Store
+Thumbs.db
+*.log
+!.npmrc
+docker-data/
+tmp/
